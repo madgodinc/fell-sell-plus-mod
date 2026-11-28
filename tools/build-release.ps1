@@ -20,6 +20,11 @@ $stage = Join-Path $env:TEMP "fsp-release-stage"
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force "$stage\Mods", "$stage\Addons", "$stage\UserData\FellSellPlus\Configurator" | Out-Null
 Copy-Item "$root\vendor\melonloader\*" $stage -Recurse -Force
+# Fell & Sell is an IL2CPP game: MelonLoader's Mono runtimes and patches are never loaded. Leaving
+# them out halves the download (checked: a fresh install still generates the interop assemblies).
+foreach ($d in "MelonLoader\net35", "MelonLoader\net472", "MelonLoader\Dependencies\MonoBleedingEdgePatches", "MelonLoader\Dependencies\NetStandardPatches") {
+    if (Test-Path "$stage\$d") { Remove-Item "$stage\$d" -Recurse -Force }
+}
 Copy-Item "$root\src\FellSellPlus\bin\Release\net6.0\FellSellPlus.dll" "$stage\Mods\" -Force
 # Add-ons ride along outside Mods; the setup copies the ones the player keeps switched on.
 foreach ($m in "FellSellBows", "FellSellHorde", "FellSellCharacter", "FellSellCoop") { Copy-Item "$root\src\$m\bin\Release\net6.0\$m.dll" "$stage\Addons\" -Force }
