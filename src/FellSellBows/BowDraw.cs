@@ -54,6 +54,8 @@ internal static class BowDraw
     // The staff attack spawns its projectile from a coroutine a frame or two after the release.
     internal static bool JustFired => Time.time - _fireTime < 0.25f;
     internal static float LastPull = 1f; // how far the string was drawn for the last shot (0..1)
+    internal static bool Drawing => _phase == Phase.Draw;
+    internal static float Pull => _phase == Phase.Draw ? _raw : 0f; // the damage scale of a shot loosed now
 
     static float Smooth(float x) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(x));
     static float PushOf(float raw) => Smooth(raw / 0.22f);

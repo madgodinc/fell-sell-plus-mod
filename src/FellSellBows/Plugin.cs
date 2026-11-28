@@ -35,6 +35,8 @@ public class Plugin : MelonMod
         if (_scene != "MAIN" && _scene != "DUNGEON" && _scene != "FOREST") return; // game singletons only in gameplay scenes
         try { BowHands.Tick(); } catch (Exception e) { L.Error("Bow tick: " + e.Message); }
         try { BowDraw.InputTick(); } catch (Exception e) { L.Error("Bow input: " + e.Message); }
+        try { BowDebuffs.Tick(); ArrowSlow.Tick(); } catch (Exception e) { L.Error("Bow effects: " + e.Message); }
+        try { BowRing.Tick(); } catch (Exception e) { L.Error("Bow gauge: " + e.Message); }
     }
 
     public override void OnLateUpdate()

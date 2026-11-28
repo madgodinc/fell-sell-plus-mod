@@ -27,7 +27,14 @@ internal static class Bows
         public bool DamageLikeWeakestSword;                   // damage = weakest sword of the rarity
         public float CritChance;                              // crit chance (0..1), the item's own crit bonus
         public bool PierceShield;                             // arrows ignore an enemy's block
-        public float StunChance;                              // the game's stun roll, as a share (0..1)
+        public float DamageScale = 1f;                        // on top of the damage rule
+        public float SlowShare, SlowSeconds;                  // arrows slow the enemy hit by this share for this long
+        public bool Blast;                                    // the arrow keeps a small area blast; otherwise one target
+        public float HealthCut;                               // share of max health lost while equipped
+        public float DamageTaken;                             // share of extra damage the player takes while equipped
+        public bool TopPrice;                                 // priced (item and recipe) like the dearest vanilla weapon
+        public int Ingredients = 4;                           // different materials in the recipe
+        public int QuantityMul = 1;                           // on the vanilla quantities
         public float DamageBonus, SpeedBonus;                 // shares, the item's own damage / attack speed bonus
         public float Weight = 3.2f;
     }
@@ -39,14 +46,16 @@ internal static class Bows
         new() { Id = "FSB_Bow_Hunter", NameRu = "Охотничий лук", NameEn = "Hunter's Bow", Rarity = ItemRarity.Uncommon, DamageMul = 1.3f, PriceMul = 1.6f, Scale = 1.1f, Tint = new Color(0.55f, 0.85f, 0.45f), Art = "hunter",
                 AttackSpeed = 0.8f, DamageClass = ItemSubType.Hammer, DamageLikeStrongest = true,
                 DamageBonus = 0.05f, SpeedBonus = 0.05f, CritChance = 0.07f, Weight = 3.2f },
-        // Blue: light and fast, about the weakest blue sword, attack speed 1.3.
+        // Blue: light and fast, half the weakest blue sword, attack speed 1.3.
         new() { Id = "FSB_Bow_Swift",  NameRu = "Быстрый лук",   NameEn = "Swift Bow",    Rarity = ItemRarity.Rare,     DamageMul = 1.6f, PriceMul = 2.5f, Scale = 0.9f, Tint = new Color(0.45f, 0.65f, 1f), Art = "swift",
-                AttackSpeed = 1.3f, DamageLikeWeakestSword = true,
-                SpeedBonus = 0.08f, CritChance = 0.15f, Weight = 2.4f },
-        // Purple: slow (0.2), hits like the strongest purple mace, stuns and goes through a block.
+                AttackSpeed = 1.3f, DamageLikeWeakestSword = true, DamageScale = 0.5f,
+                SpeedBonus = 0.08f, CritChance = 0.15f, Weight = 2.4f, DamageTaken = 0.15f, Ingredients = 7 },
+        // Purple: slow (0.2), hits like the strongest purple mace, slows and goes through a block.
+        // Mad: it was far too easy, so it costs like the dearest weapon in the game.
         new() { Id = "FSB_Bow_Heavy",  NameRu = "Тяжёлый лук",   NameEn = "Heavy Bow",    Rarity = ItemRarity.Epic,     DamageMul = 3.0f, PriceMul = 5.0f, Scale = 1.25f, Tint = new Color(0.55f, 0.25f, 0.85f), Art = "heavy",
                 AttackSpeed = 0.2f, DamageClass = ItemSubType.Hammer, DamageLikeStrongest = true,
-                DamageBonus = 0.10f, CritChance = 0.25f, StunChance = 0.40f, PierceShield = true, Weight = 5.6f },
+                DamageBonus = 0.10f, CritChance = 0.25f, PierceShield = true, Weight = 5.6f,
+                SlowShare = 0.40f, SlowSeconds = 3f, Blast = true, HealthCut = 0.20f, TopPrice = true, Ingredients = 10, QuantityMul = 2 },
     };
 
     // Bows from earlier builds that may sit in saves: they load as their replacement.
@@ -92,7 +101,32 @@ internal static class Bows
         string head = Ru
             ? "Двуручный лук. Зажми, чтобы натянуть, отпусти, чтобы выстрелить."
             : "Two-handed bow. Hold to draw, release to shoot.";
-        return parts.Count == 0 ? head : head + "\n" + string.Join(", ", parts);
+        var lines = new List<string> { head };
+        if (parts.Count > 0) lines.Add(string.Join(", ", parts));
+        var fx = new List<string>();
+        if (d.SlowShare > 0f) fx.Add(Ru ? $"стрелы замедляют врага на {d.SlowShare * 100:0}% на {d.SlowSeconds:0.#} с" : $"arrows slow the enemy by {d.SlowShare * 100:0}% for {d.SlowSeconds:0.#} s");
+        if (d.PierceShield) fx.Add(Ru ? "пробивает блок" : "ignores blocking");
+        fx.Add(d.Blast ? (Ru ? "бьёт по небольшой области" : "small area hit") : (Ru ? "бьёт одну цель" : "hits one target"));
+        lines.Add(Cap(string.Join(", ", fx)));
+        var bad = new List<string>
+        {
+            Ru ? $"-{BowDebuffs.MoveCut * 100:0}% к скорости бега" : $"-{BowDebuffs.MoveCut * 100:0}% move speed",
+            Ru ? $"-{BowDebuffs.DrawMoveCut * 100:0}% к скорости бега при натяжении" : $"-{BowDebuffs.DrawMoveCut * 100:0}% move speed while drawing",
+        };
+        if (d.HealthCut > 0f) bad.Add(Ru ? $"-{d.HealthCut * 100:0}% к макс. здоровью" : $"-{d.HealthCut * 100:0}% max health");
+        if (d.DamageTaken > 0f) bad.Add(Ru ? $"+{d.DamageTaken * 100:0}% получаемого урона" : $"+{d.DamageTaken * 100:0}% damage taken");
+        lines.Add((Ru ? "В руках: " : "While held: ") + string.Join(", ", bad));
+        return string.Join("\n", lines);
+    }
+    static string Cap(string s) => s.Length == 0 ? s : char.ToUpper(s[0]) + s.Substring(1);
+    // The bow the hero holds right now, or null.
+    internal static Def Equipped
+    {
+        get
+        {
+            try { return DefOf(InventoryManager.Instance?.leftHandSlot?.item); }
+            catch { return null; }
+        }
     }
     internal static bool TryText(IntPtr p, out string s)
     {
@@ -144,6 +178,15 @@ internal static class Bows
         _arrowTemplate.name = "FSB_Arrow";
         float arrowSpeed = Mathf.Max(baseStaff.staffProjectileSpeed * ArrowSpeedMul, ArrowMinSpeed);
 
+        // The dearest vanilla weapon (any upgrade level): the heavy bow is priced like it.
+        ItemData dearest = null;
+        for (int i = 0; i < all.Count; i++)
+        {
+            var w = all[i];
+            if (w == null || !w.IsWeapon || (w.name != null && w.name.StartsWith("FSB_"))) continue;
+            if (dearest == null || w.idealPrice > dearest.idealPrice) dearest = w;
+        }
+
         foreach (var d in Defs)
         {
             var it = UnityEngine.Object.Instantiate(baseStaff);
@@ -153,6 +196,7 @@ internal static class Bows
             it.damage = d.DamageLikeStrongest
                 ? StrongestOf(all, d.DamageClass, d.Rarity, Mathf.Max(1, Mathf.RoundToInt(baseStaff.damage * d.DamageMul)))
                 : BowDamage(all, d.Rarity, Mathf.Max(1, Mathf.RoundToInt(baseStaff.damage * d.DamageMul)), d.DamageLikeWeakestSword ? 0 : 1);
+            it.damage = Mathf.Max(1, Mathf.RoundToInt(it.damage * d.DamageScale));
             it.weaponAttackSpeed = d.AttackSpeed;
             it.weight = d.Weight;
             // The game's own item bonuses, shown in the tooltip like on vanilla weapons: fractions for
@@ -161,18 +205,17 @@ internal static class Bows
             it.dungeonBonusAttackDamage = d.DamageBonus;
             it.dungeonAttackSpeed = d.SpeedBonus;
             it.dungeonBonusCritChance = d.CritChance * 100f;
-            if (d.StunChance > 0f)
-            {
-                // Vanilla stun chances are percent points (up to 52.5) and last 1 s; match their scale.
-                float maxStun = 0f, dur = 0f;
-                for (int i = 0; i < all.Count; i++) { var w = all[i]; if (w != null && w.stunChance > maxStun) { maxStun = w.stunChance; dur = w.stunDuration; } }
-                it.stunChance = maxStun > 1.001f ? d.StunChance * 100f : d.StunChance;
-                if (it.stunDuration <= 0f) it.stunDuration = dur > 0f ? dur : 1f;
-            }
+            it.stunChance = 0f;
             if (d.DamageClass != ItemSubType.None && it.subTypes != null && !it.subTypes.Contains(d.DamageClass)) it.subTypes.Add(d.DamageClass);
             it.manaCost = 0f;
             it.idealPrice = Mathf.Max(1, Mathf.RoundToInt(baseStaff.idealPrice * d.PriceMul));
             it.buyPrice = Mathf.Max(1, Mathf.RoundToInt(baseStaff.buyPrice * d.PriceMul));
+            if (d.TopPrice && dearest != null)
+            {
+                it.idealPrice = dearest.idealPrice;
+                it.buyPrice = Mathf.Max(dearest.buyPrice, it.buyPrice);
+                Plugin.L.Msg($"{d.Id} priced like the dearest weapon '{dearest.name}': ideal {it.idealPrice}, buy {it.buyPrice}.");
+            }
             it.staffProjectilePrefab = _arrowTemplate;
             it.staffProjectileSpeed = arrowSpeed;
             it.baseItem = null;
@@ -435,6 +478,8 @@ internal static class ArrowInitPatch
         // A plain arrow: the staff's blast shrunk to a small hit. Damage still goes through the
         // projectile's own collision/explosion code, so the radius stays about a body width.
         __instance._explosionVisualScale *= ArrowHitVisualScale;
+        // The radius stays for every bow (the blast is what lands the damage); a single-target arrow
+        // drops every blow but the one on the enemy it struck (see ArrowDrawPenaltyPatch).
         __instance._explosionRadius = Mathf.Min(__instance._explosionRadius, ArrowHitRadius);
         __instance._explosionVolume *= 0.4f;
         if (velocity.sqrMagnitude > 0.01f) __instance.transform.rotation = Quaternion.LookRotation(velocity);
@@ -586,13 +631,22 @@ internal static class ArrowHitScopePatch
     internal static Bows.Def Current;
     internal static float CurrentPull = 1f;
     internal static readonly Dictionary<IntPtr, float> Pulls = new();
+    // The enemy the arrow itself struck (zero: a wall, the floor, or the arrow timed out).
+    internal static IntPtr Struck;
     internal static void Enter(StaffProjectile p)
     {
         Current = Bows.DefOf(p._item);
         CurrentPull = Current != null && Pulls.TryGetValue(p.Pointer, out var v) ? v : 1f;
     }
-    static void Prefix(StaffProjectile __instance) => Enter(__instance);
-    static void Postfix() => Current = null;
+    static void Prefix(StaffProjectile __instance, Collider other)
+    {
+        Enter(__instance);
+        Struck = IntPtr.Zero;
+        if (Current == null || other == null) return;
+        var h = other.GetComponentInParent<Il2CppEmeraldAI.EmeraldHealth>();
+        if (h != null) Struck = h.Pointer;
+    }
+    static void Postfix() { Current = null; Struck = IntPtr.Zero; }
 }
 
 [HarmonyPatch(typeof(StaffProjectile), nameof(StaffProjectile.SpawnExplosion))]
@@ -605,25 +659,31 @@ internal static class ArrowBlastScopePatch
 [HarmonyPatch(typeof(Il2CppEmeraldAI.EmeraldHealth), nameof(Il2CppEmeraldAI.EmeraldHealth.Damage))]
 internal static class ArrowDrawPenaltyPatch
 {
-    static void Prefix(ref int DamageAmount, ref bool CriticalHit)
+    static bool Prefix(Il2CppEmeraldAI.EmeraldHealth __instance, ref int DamageAmount, ref bool CriticalHit)
     {
-        if (ArrowHitScopePatch.Current == null || ArrowPierceShieldPatch.Again) return;
+        if (ArrowHitScopePatch.Current == null || ArrowPierceShieldPatch.Again) return true;
+        // Mad: only the heavy bow hits an area; the other arrows hurt the one enemy they struck.
+        if (!ArrowHitScopePatch.Current.Blast && __instance.Pointer != ArrowHitScopePatch.Struck) return false;
         // Mad: an early release is punished hard: damage falls with the square of the draw, and
-        // only a full draw can crit (or stun, see ArrowStunPatch).
+        // only a full draw can crit.
         float pull = ArrowHitScopePatch.CurrentPull;
         if (pull < 0.999f)
         {
             DamageAmount = Math.Max(1, Mathf.RoundToInt(DamageAmount * pull * pull));
             if (CriticalHit) { CriticalHit = false; DamageAmount = Math.Max(1, DamageAmount / 2); }
         }
+        return true;
     }
-}
 
-[HarmonyPatch(typeof(Il2CppEmeraldAI.EmeraldHealth), nameof(Il2CppEmeraldAI.EmeraldHealth.TriggerStun))]
-internal static class ArrowStunPatch
-{
-    // No stun from an arrow loosed before full draw.
-    static bool Prefix() => ArrowHitScopePatch.Current == null || ArrowHitScopePatch.CurrentPull >= 0.999f;
+    // Mad: the heavy bow's arrows slow what they hit (ForcePierce: a co-op partner's heavy arrow).
+    static void Postfix(Il2CppEmeraldAI.EmeraldHealth __instance, bool __runOriginal)
+    {
+        if (!__runOriginal) return;
+        var d = ArrowHitScopePatch.Current ?? (BowsCoop.ForcePierce ? Bows.Defs.FirstOrDefault(x => x.SlowShare > 0f) : null);
+        if (d == null || d.SlowShare <= 0f) return;
+        try { ArrowSlow.Apply(__instance, d.SlowShare, d.SlowSeconds); }
+        catch (Exception e) { Plugin.L.Warning("Arrow slow: " + e.Message); }
+    }
 }
 
 // Mad: the heavy bow's arrows go through shields. The game decides a block inside

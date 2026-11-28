@@ -42,5 +42,8 @@
     <Reference Include="$(Il2)\UnityEngine.ParticleSystemModule.dll" Private="false" />
     <Reference Include="$(Il2)\Unity.Localization.dll" Private="false" />
     <Reference Include="$(Il2)\UnityEngine.UIElementsModule.dll" Private="false" />
+    <Reference Include="$(Il2)\UnityEngine.UI.dll" Private="false" />
+    <Reference Include="$(Il2)\UnityEngine.UIModule.dll" Private="false" />
+    <Reference Include="$(Il2)\UnityEngine.AIModule.dll" Private="false" />
   </ItemGroup>
 </Project>
