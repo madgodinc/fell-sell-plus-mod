@@ -1,6 +1,6 @@
 # Fell & Sell Bows: changelog
 
-## 1.0.0 (balance pass)
+## 1.0.1 (balance pass)
 
 - Heavy Bow: the stun is gone; its arrows slow the enemy's movement and attacks by 40% for 3 s (every hit restarts the timer, no stacking). It keeps +10% damage, +25% crit, shield piercing and the small area hit.
 - Heavy Bow: costs as much as the dearest weapon in the game (item price and recipe gold); its recipe takes 10 different materials, the rarest ones, in double quantities.

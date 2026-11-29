@@ -1,4 +1,4 @@
-# Fell & Sell Bows 1.0.0
+# Fell & Sell Bows 1.0.1
 
 Три лука для Fell & Sell. Лук двуручный, держится в левой руке. Зажми левую кнопку мыши, чтобы натянуть тетиву, и отпусти, чтобы выстрелить.
 
@@ -39,7 +39,7 @@
 
 ---
 
-# Fell & Sell Bows 1.0.0 (English)
+# Fell & Sell Bows 1.0.1 (English)
 
 Three bows for Fell & Sell. A bow is two-handed and sits in the left hand. Hold the left mouse button to draw, release to shoot.
 
